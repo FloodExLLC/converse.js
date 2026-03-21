@@ -15,8 +15,7 @@ export default (el) => {
 
     return html`
         <div
-            class="reaction-picker popular ${el.dropup ? 'dropup' : ''} ${el.shifted ? 'shifted' : ''}
-             ${el.closing ? 'closing' : ''}"
+            class="reaction-picker popular ${el.dropup ? 'dropup' : ''} ${el.shifted ? 'shifted' : ''}"
         >
             ${filtered_emojis.map(
                 /** @param {string} sn */ (sn) => html`
