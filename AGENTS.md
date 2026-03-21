@@ -30,7 +30,7 @@ This is a **monorepo** with npm workspaces:
 
 ```bash
 # Development build (unminified, with debugger statements)
-npm run dev                    # Build everything in dev mode
+npm run dev                   # Build everything in dev mode
 npm run dev:headless          # Build only headless package
 
 # Watch mode (auto-rebuild on changes)
@@ -65,12 +65,23 @@ npm run cdn                   # Build for CDN deployment
 
 ### Testing
 
+**Always pass `--single-run`** — without it Karma waits for a browser indefinitely and hangs.
+
+**Always run `npm run dev` before running tests.** Karma tests run against the pre-built `dist/converse.js` bundle, not source files directly. If you skip the build, you will be testing against a stale bundle and changes to source files will have no effect.
+
 ```bash
-# Run tests
+# Always build first, then test
+npm run dev && npm test -- --single-run
+
+# Run tests (--single-run is mandatory)
 npm test -- --single-run                    # Run main tests (Karma)
 npm run test:all                            # Run both headless and main tests
 npm run test:headless -- --single-run       # Run headless tests only
-cd src/headless && npm test                 # Alternative way to run headless tests
+cd src/headless && npm test -- --single-run # Alternative way to run headless tests
+
+# Filter by test name (substring match against "<describe> <it>")
+npm test -- --single-run --grep "Message Reactions"
+npm test -- --single-run --grep "sends a correct XEP-0444 stanza when a reaction is added"
 
 # Full test suite (as used in CI)
 make check                    # Runs lint + types + all tests
@@ -437,14 +448,25 @@ describe('My Feature', function () {
             // Assertions
             await u.waitUntil(() => sizzle('.chat-msg', view).length === 1);
             expect(view.querySelector('.chat-msg__text').textContent).toBe('hello');
-        })
+        }),
     );
 });
 ```
 
-### Running Specific Tests
+### Running Tests
 
-To run a specific test file, add it to the `files` array in `karma.conf.js`:
+**Always run `npm run dev` before running tests.** Karma tests run against the pre-built `dist/converse.js` bundle,
+not source files directly. If you skip the build, you will be testing against a stale bundle and changes
+to source files will have no effect.
+
+**Always pass `--single-run`** — without it Karma waits for a browser indefinitely and hangs.
+
+```bash
+# Always build first, then test
+npm run dev && npm test -- --single-run
+```
+
+When creating a new test file, add it to the `files` array in `karma.conf.js`:
 
 ```javascript
 files: [
@@ -453,11 +475,16 @@ files: [
 ],
 ```
 
-Or run headless tests:
+#### Filtering Tests by Name
+
+Use `--grep` to run a subset of tests matched by name (Jasmine substring match against the full `"<describe> <it>"` string):
 
 ```bash
-cd src/headless
-npm test  # Runs karma with src/headless/karma.conf.js
+# Run all tests whose name contains "Message Reactions"
+npm test -- --single-run --grep "Message Reactions"
+
+# Run a single specific test
+npm test -- --single-run --grep "sends a correct XEP-0444 stanza when a reaction is added"
 ```
 
 ## Styling
