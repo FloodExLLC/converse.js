@@ -128,6 +128,7 @@ export function getEmojiKeyedReactions(reactions) {
  * Returns a formatted string such as:
  *   "Alice"
  *   "Alice and Bob"
+ *   "Alice, Bob and 1 other"
  *   "Alice, Bob and 3 others"
  *
  * @param {string[]} jids - Reactor JIDs (MUC full JIDs or 1:1 bare JIDs)
@@ -165,8 +166,12 @@ export async function getReactorNames(jids, chatbox) {
         // "Alice" or "Alice and Bob"
         return named.length === 1 ? named[0] : __('%1$s and %2$s', named[0], named[1]);
     }
-    // "Alice, Bob and 3 others"
-    return __('%1$s and %2$d others', named.join(', '), remainder);
+    // "Alice, Bob and 1 other" / "Alice, Bob and 3 others"
+    const others_str =
+        remainder === 1
+            ? __('%1$s and 1 other', named.join(', '))
+            : __('%1$s and %2$d others', named.join(', '), remainder);
+    return others_str;
 }
 
 /**

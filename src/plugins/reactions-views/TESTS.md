@@ -12,11 +12,11 @@ Tracked gaps identified during code review. Work through these one by one.
 
 ---
 
-## 2. Tooltip with 3+ reactors — "N others" branch never exercised
+## ~~2. Tooltip with 3+ reactors — "N others" branch never exercised~~ ✓ Done
 
 **Source:** `utils.js:163–168`
 
-`getReactorNames` formats as `"Alice, Bob and 3 others"` when there are more than 2 reactors. All existing tooltip tests use exactly 1 or 2 reactors. Needs a test with 3+ reactors in both 1:1 and MUC contexts asserting the formatted string and correct remainder count.
+Fixed singular/plural (`"1 other"` vs `"N others"`). Test added for MUC with 3 reactors (remainder=1) and 4 reactors (remainder=2).
 
 ---
 

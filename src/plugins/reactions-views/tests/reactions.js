@@ -745,6 +745,84 @@ fdescribe('Message Reactions (XEP-0444)', function () {
                 expect(btn.getAttribute('title')).toBe('juliet and mercutio');
             }),
         );
+
+        it(
+            'shows "nick1, nick2 and N others" in the tooltip when more than two participants have reacted in a MUC',
+            mock.initConverse(['chatBoxesFetched'], {}, async function (_converse) {
+                await mock.waitForRoster(_converse, 'current', 0);
+
+                const muc_jid = 'lounge@montague.lit';
+                await mock.openAndEnterMUC(_converse, muc_jid, 'romeo');
+                const view = _converse.chatboxviews.get(muc_jid);
+
+                await view.model.handleMessageStanza(
+                    stx`<message xmlns="jabber:client"
+                                from="${muc_jid}/juliet"
+                                to="${_converse.bare_jid}"
+                                type="groupchat"
+                                id="muc-tooltip-many-msg">
+                        <body>Many MUC reactors test</body>
+                        <stanza-id xmlns="urn:xmpp:sid:0" id="muc-tooltip-many-stanza" by="${muc_jid}"/>
+                    </message>`,
+                );
+
+                // Three participants react with 👍 — remainder is 1
+                for (const [i, nick] of [
+                    [1, 'juliet'],
+                    [2, 'mercutio'],
+                    [3, 'benvolio'],
+                ]) {
+                    await view.model.handleMessageStanza(
+                        stx`<message xmlns="jabber:client"
+                                    from="${muc_jid}/${nick}"
+                                    to="${_converse.bare_jid}"
+                                    type="groupchat"
+                                    id="muc-tooltip-many-react-${i}">
+                            <reactions xmlns="urn:xmpp:reactions:0" id="muc-tooltip-many-msg">
+                                <reaction>👍</reaction>
+                            </reactions>
+                        </message>`,
+                    );
+                }
+
+                await u.waitUntil(() => getReactionCounts(view)['👍'] === 3);
+
+                // getReactorNames() names the first 2 nicks and counts the rest:
+                // "juliet, mercutio and 1 other"
+                let btn = await u.waitUntil(() =>
+                    view.querySelector(
+                        `converse-reactions .chat-msg__reaction[data-tooltip="juliet, mercutio and 1 other"]`,
+                    ),
+                );
+                expect(btn).not.toBeNull();
+                expect(btn.getAttribute('data-tooltip')).toBe('juliet, mercutio and 1 other');
+                expect(btn.getAttribute('title')).toBe('juliet, mercutio and 1 other');
+
+                // A fourth participant reacts — remainder becomes 2
+                await view.model.handleMessageStanza(
+                    stx`<message xmlns="jabber:client"
+                                from="${muc_jid}/tybalt"
+                                to="${_converse.bare_jid}"
+                                type="groupchat"
+                                id="muc-tooltip-many-react-4">
+                        <reactions xmlns="urn:xmpp:reactions:0" id="muc-tooltip-many-msg">
+                            <reaction>👍</reaction>
+                        </reactions>
+                    </message>`,
+                );
+
+                await u.waitUntil(() => getReactionCounts(view)['👍'] === 4);
+
+                const btn2 = await u.waitUntil(() =>
+                    view.querySelector(
+                        `converse-reactions .chat-msg__reaction[data-tooltip="juliet, mercutio and 2 others"]`,
+                    ),
+                );
+                expect(btn2).not.toBeNull();
+                expect(btn2.getAttribute('data-tooltip')).toBe('juliet, mercutio and 2 others');
+                expect(btn2.getAttribute('title')).toBe('juliet, mercutio and 2 others');
+            }),
+        );
     });
 
     describe('in a MUC', function () {
