@@ -1,6 +1,8 @@
 import { _converse, api, converse, log, u } from '@converse/headless';
 import { __ } from 'i18n';
 
+const { Strophe, sizzle, stx } = converse.env;
+
 /**
  * Returns the JID under which the current user's reactions are stored.
  * For MUC this is the full JID (room@domain/nick), matching the server echo.
@@ -9,7 +11,6 @@ import { __ } from 'i18n';
  * @returns {string}
  */
 export function getOwnReactionJID(chatbox) {
-    const { Strophe } = converse.env;
     if (chatbox.get('type') === 'chatroom') {
         return `${chatbox.get('jid')}/${chatbox.get('nick')}`;
     }
@@ -50,7 +51,6 @@ export function updateMessageReactions(message, emojis) {
  * @param {string} emoji - The selected emoji or shortname
  */
 export function sendReaction(message, emoji) {
-    const { Strophe, stx } = converse.env;
     const chatbox = message.collection.chatbox;
     const msg_id = message.get('msgid');
     const to_jid = chatbox.get('jid');
@@ -136,7 +136,6 @@ export function getEmojiKeyedReactions(reactions) {
  * @returns {Promise<string>}
  */
 export async function getReactorNames(jids, chatbox) {
-    const { Strophe } = converse.env;
     const is_muc = chatbox.get('type') === 'chatroom';
     const max_named = 2;
 
@@ -174,44 +173,42 @@ export async function getReactorNames(jids, chatbox) {
     return others_str;
 }
 
+/** @param {Element} stanza */
+async function handleRestrictedReactions(stanza) {
+    const query = sizzle(`query[xmlns="${Strophe.NS.DISCO_INFO}"]`, stanza).pop();
+    if (!query) {
+        return;
+    }
+    const feature = query.querySelector(`feature[var="${Strophe.NS.REACTIONS}#restricted"]`);
+    if (!feature) {
+        return;
+    }
+
+    const from_jid = stanza.getAttribute('from');
+    if (!from_jid) {
+        return;
+    }
+
+    const bare_jid = Strophe.getBareJidFromJid(from_jid);
+    const allowed = Array.from(feature.querySelectorAll('allow'))
+        .map((el) => el.textContent)
+        .filter(Boolean);
+
+    const chatbox = await api.chatboxes.get(bare_jid);
+    chatbox?.save('allowed_reactions', allowed);
+}
+
 /**
  * Registers a handler for disco#info result stanzas to check for restricted reactions support.
- *
- * @param {Map<string, string[]>} allowed_emojis_map - Map to store allowed emojis per JID
  */
-export function registerRestrictedReactionsHandler(allowed_emojis_map) {
-    const { Strophe } = converse.env;
+export function registerRestrictedReactionsHandler() {
     api.connection.get()?.addHandler(
-        /** @param {Element} stanza */
-        (stanza) => {
-            const query = stanza.querySelector(`query[xmlns="${Strophe.NS.DISCO_INFO}"]`);
-            if (!query) {
-                return true;
-            }
-            const feature = query.querySelector(`feature[var="${Strophe.NS.REACTIONS}#restricted"]`);
-            if (!feature) {
-                return true;
-            }
-
-            const from_jid = stanza.getAttribute('from');
-            if (!from_jid) {
-                return true;
-            }
-
-            const bare_jid = Strophe.getBareJidFromJid(from_jid);
-            const allowed = Array.from(feature.querySelectorAll('allow'))
-                .map((el) => el.textContent)
-                .filter(Boolean);
-
-            allowed_emojis_map.set(bare_jid, allowed);
-            allowed_emojis_map.set(from_jid, allowed);
-
-            const chatbox = api.chatboxes.get(from_jid) || api.chatboxes.get(bare_jid);
-            chatbox?.set('allowed_reactions', allowed);
+        /** @param {Element} stanza */ (stanza) => {
+            handleRestrictedReactions(stanza);
             return true;
         },
         Strophe.NS.DISCO_INFO,
         'iq',
-        'result',
+        'result'
     );
 }

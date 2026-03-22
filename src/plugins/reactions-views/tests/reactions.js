@@ -1147,6 +1147,110 @@ fdescribe('Message Reactions (XEP-0444)', function () {
             }),
         );
     });
+
+    describe('restricted reactions', function () {
+        fit(
+            'sets allowed_reactions on the chatbox when a disco#info result with restricted reactions is received',
+            mock.initConverse(['chatBoxesFetched'], { popular_reactions }, async function (_converse) {
+                await mock.waitForRoster(_converse, 'current', 0);
+
+                const muc_jid = 'lounge@montague.lit';
+                await mock.openAndEnterMUC(_converse, muc_jid, 'romeo');
+                const view = _converse.chatboxviews.get(muc_jid);
+
+                expect(view.model.get('allowed_reactions')).toBeUndefined();
+
+                // Simulate a disco#info IQ result from the MUC announcing restricted reactions
+                debugger;
+                _converse.api.connection.get()._dataRecv(
+                    mock.createRequest(
+                        stx`<iq type="result"
+                            from="${muc_jid}"
+                            to="${_converse.bare_jid}"
+                            id="disco-restricted-1"
+                            xmlns="jabber:client">
+                        <query xmlns="http://jabber.org/protocol/disco#info">
+                            <feature var="urn:xmpp:reactions:0#restricted">
+                                <allow>👍</allow>
+                                <allow>❤️</allow>
+                            </feature>
+                        </query>
+                    </iq>`,
+                    ),
+                );
+
+                await u.waitUntil(() => view.model.get('allowed_reactions') !== undefined);
+                expect(view.model.get('allowed_reactions')).toEqual(['👍', '❤️']);
+            }),
+        );
+
+        it(
+            'filters the reaction picker to only show allowed emojis',
+            mock.initConverse(['chatBoxesFetched'], { popular_reactions }, async function (_converse) {
+                await mock.waitForRoster(_converse, 'current', 0);
+
+                const muc_jid = 'lounge@montague.lit';
+                await mock.openAndEnterMUC(_converse, muc_jid, 'romeo');
+                const view = _converse.chatboxviews.get(muc_jid);
+
+                // Receive a MUC message to react to
+                await view.model.handleMessageStanza(
+                    stx`<message xmlns="jabber:client"
+                                from="${muc_jid}/juliet"
+                                to="${_converse.bare_jid}"
+                                type="groupchat"
+                                id="restricted-picker-msg">
+                        <body>Restricted reactions test</body>
+                        <stanza-id xmlns="urn:xmpp:sid:0" id="restricted-picker-stanza" by="${muc_jid}"/>
+                    </message>`,
+                );
+                await u.waitUntil(() => view.querySelectorAll('.chat-msg__text').length);
+
+                // popular_reactions has 5 entries; only 👍 and 🎉 are allowed
+                _converse.api.connection.get()._dataRecv(
+                    mock.createRequest(
+                        stx`<iq type="result"
+                            from="${muc_jid}"
+                            to="${_converse.bare_jid}"
+                            id="disco-restricted-2"
+                            xmlns="jabber:client">
+                        <query xmlns="http://jabber.org/protocol/disco#info">
+                            <feature var="urn:xmpp:reactions:0#restricted">
+                                <allow>👍</allow>
+                                <allow>🎉</allow>
+                            </feature>
+                        </query>
+                    </iq>`,
+                    ),
+                );
+
+                await u.waitUntil(() => view.model.get('allowed_reactions') !== undefined);
+
+                // Open the reaction picker
+                const msg_el = await u.waitUntil(() =>
+                    view.querySelector('.chat-msg[data-msgid="restricted-picker-msg"]'),
+                );
+                const toggle_el = await u.waitUntil(() =>
+                    msg_el.querySelector('converse-message-actions converse-dropdown .dropdown-toggle'),
+                );
+                toggle_el.click();
+                const action_el = await u.waitUntil(() => msg_el.querySelector('.chat-msg__action-reaction'));
+                action_el.click();
+                const picker_el = await u.waitUntil(() => msg_el.querySelector('converse-reaction-picker'));
+
+                // Wait for the picker to render its buttons
+                await u.waitUntil(() => picker_el.querySelectorAll('.reaction-item:not(.more)').length > 0);
+
+                const rendered_emojis = Array.from(picker_el.querySelectorAll('.reaction-item:not(.more)')).map((btn) =>
+                    btn.textContent.trim(),
+                );
+
+                // Only the two allowed emojis should appear, not the full popular list
+                expect(rendered_emojis).toEqual(['👍', '🎉']);
+                expect(rendered_emojis.length).toBe(2);
+            }),
+        );
+    });
 });
 
 /**

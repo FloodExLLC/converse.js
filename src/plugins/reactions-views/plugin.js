@@ -17,7 +17,6 @@ converse.plugins.add('converse-reaction-views', {
      * - Disco feature advertisement and restrictions
      */
     initialize() {
-        this.allowed_emojis = new Map();
 
         api.settings.extend({
             'popular_reactions': [':thumbsup:', ':heart:', ':joy:', ':open_mouth:'],
@@ -28,8 +27,8 @@ converse.plugins.add('converse-reaction-views', {
             api.disco.own.features.add(Strophe.NS.REACTIONS);
         });
 
-        api.listen.on('connected', () => registerRestrictedReactionsHandler(this.allowed_emojis));
-        api.listen.on('reconnected', () => registerRestrictedReactionsHandler(this.allowed_emojis));
+        api.listen.on('connected', () => registerRestrictedReactionsHandler());
+        api.listen.on('reconnected', () => registerRestrictedReactionsHandler());
 
         api.listen.on('getMessageActionButtons', (el, buttons) => {
             buttons.unshift({
