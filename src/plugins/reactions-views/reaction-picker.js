@@ -68,9 +68,10 @@ export default class ReactionPicker extends CustomElement {
         }
     }
 
-    open(ev) {
+    async open(ev) {
         const btn = /** @type {HTMLElement} */ (ev.currentTarget ?? ev.target);
         this.#anchor_rect = btn?.getBoundingClientRect() ?? null;
+        await api.emojis.initialize();
         this.opened = true;
     }
 

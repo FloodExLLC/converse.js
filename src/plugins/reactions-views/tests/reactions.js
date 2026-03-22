@@ -1148,8 +1148,8 @@ fdescribe('Message Reactions (XEP-0444)', function () {
         );
     });
 
-    describe('restricted reactions', function () {
-        fit(
+    fdescribe('restricted reactions', function () {
+        it(
             'sets allowed_reactions on the chatbox when a disco#info result with restricted reactions is received',
             mock.initConverse(['chatBoxesFetched'], { popular_reactions }, async function (_converse) {
                 await mock.waitForRoster(_converse, 'current', 0);
@@ -1206,7 +1206,9 @@ fdescribe('Message Reactions (XEP-0444)', function () {
                 );
                 await u.waitUntil(() => view.querySelectorAll('.chat-msg__text').length);
 
-                // popular_reactions has 5 entries; only 👍 and 🎉 are allowed
+                // Set allowed_reactions before opening the picker so that the picker
+                // renders with the filtered list from the start.
+                // popular_reactions has 5 entries; only 👍 and 🎉 are allowed.
                 _converse.api.connection.get()._dataRecv(
                     mock.createRequest(
                         stx`<iq type="result"
@@ -1223,8 +1225,8 @@ fdescribe('Message Reactions (XEP-0444)', function () {
                     </iq>`,
                     ),
                 );
-
                 await u.waitUntil(() => view.model.get('allowed_reactions') !== undefined);
+                expect(view.model.get('allowed_reactions')).toEqual(['👍', '🎉']);
 
                 // Open the reaction picker
                 const msg_el = await u.waitUntil(() =>
@@ -1236,10 +1238,11 @@ fdescribe('Message Reactions (XEP-0444)', function () {
                 toggle_el.click();
                 const action_el = await u.waitUntil(() => msg_el.querySelector('.chat-msg__action-reaction'));
                 action_el.click();
-                const picker_el = await u.waitUntil(() => msg_el.querySelector('converse-reaction-picker'));
-
-                // Wait for the picker to render its buttons
-                await u.waitUntil(() => picker_el.querySelectorAll('.reaction-item:not(.more)').length > 0);
+                // Wait for the picker to open and render its buttons
+                const picker_el = await u.waitUntil(() => {
+                    const el = msg_el.querySelector('converse-reaction-picker');
+                    return el?.querySelectorAll('.reaction-item:not(.more)').length > 0 ? el : null;
+                });
 
                 const rendered_emojis = Array.from(picker_el.querySelectorAll('.reaction-item:not(.more)')).map((btn) =>
                     btn.textContent.trim(),

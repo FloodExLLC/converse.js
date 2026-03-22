@@ -20,14 +20,11 @@ Fixed singular/plural (`"1 other"` vs `"N others"`). Test added for MUC with 3 r
 
 ---
 
-## 3. Restricted reactions (`allowed_reactions`) — picker filtering untested
+## ~~3. Restricted reactions (`allowed_reactions`) — picker filtering untested~~ ✓ Done
 
-**Source:** `utils.js:176–211`, `templates/reaction-picker.js:10–14`
+**Source:** `utils.js`, `templates/reaction-picker.js`
 
-`registerRestrictedReactionsHandler` populates `chatbox.allowed_reactions` from an incoming disco#info IQ stanza. The template then filters `popular_reactions` down to the allowed set. Neither the handler nor the resulting picker filtering has any test. Should verify:
-
-- Incoming disco#info IQ with `#restricted` and `<allow>` entries sets `chatbox.allowed_reactions` correctly.
-- The picker only renders the allowed buttons, not the full popular list.
+Fixed a bug where the filter compared shortnames against unicode emojis (always false). Now converts shortnames with `{ unicode_only: true }` before comparing. Two tests added: one verifying the handler sets `allowed_reactions` on the chatbox, one verifying the picker only renders allowed buttons.
 
 ---
 
