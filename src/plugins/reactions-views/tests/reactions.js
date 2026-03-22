@@ -7,6 +7,58 @@ fdescribe('Message Reactions (XEP-0444)', function () {
 
     describe('sending reactions in a 1:1 chat', function () {
         it(
+            'logs an error and sends nothing when given an unknown shortname',
+            mock.initConverse(
+                ['chatBoxesFetched'],
+                { popular_reactions: [':not-an-emoji:'] },
+                async function (_converse) {
+                    const { api } = _converse;
+                    await mock.waitForRoster(_converse, 'current', 1);
+                    const contact_jid = mock.cur_names[0].replace(/ /g, '.').toLowerCase() + '@montague.lit';
+                    await mock.openChatBoxFor(_converse, contact_jid);
+                    const view = _converse.chatboxviews.get(contact_jid);
+
+                    await _converse.handleMessageStanza(
+                        stx`<message xmlns="jabber:client"
+                                from="${contact_jid}"
+                                to="${_converse.jid}"
+                                type="chat"
+                                id="shortname-error-msg">
+                        <body>React to this</body>
+                    </message>`,
+                    );
+
+                    await u.waitUntil(() => view.querySelectorAll('.chat-msg__text').length);
+                    const msg_model = view.model.messages.findWhere({ 'msgid': 'shortname-error-msg' });
+
+                    // Open the reaction picker so the converse-reaction-picker element is in the DOM
+                    const msg_el = await u.waitUntil(() =>
+                        view.querySelector('.chat-msg[data-msgid="shortname-error-msg"]'),
+                    );
+                    const toggle_el = await u.waitUntil(() =>
+                        msg_el.querySelector('converse-message-actions converse-dropdown .dropdown-toggle'),
+                    );
+                    toggle_el.click();
+                    const action_el = await u.waitUntil(() => msg_el.querySelector('.chat-msg__action-reaction'));
+                    action_el.click();
+                    const picker_el = await u.waitUntil(() => msg_el.querySelector('converse-reaction-picker'));
+
+                    spyOn(api.connection.get(), 'send').and.callThrough();
+                    spyOn(converse.env.log, 'error');
+
+                    // Directly invoke onEmojiSelected with the unknown shortname, bypassing DOM button lookup
+                    picker_el.onEmojiSelected(':not-an-emoji:');
+
+                    expect(converse.env.log.error).toHaveBeenCalledWith(
+                        'sendReaction: could not convert shortname to emoji: :not-an-emoji:',
+                    );
+                    expect(api.connection.get().send).not.toHaveBeenCalled();
+                    expect(msg_model.get('reactions')).toBeFalsy();
+                },
+            ),
+        );
+
+        it(
             'sends a correct XEP-0444 stanza when a reaction is added',
             mock.initConverse(['chatBoxesFetched'], {}, async function (_converse) {
                 const { api } = _converse;

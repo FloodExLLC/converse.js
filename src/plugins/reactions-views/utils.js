@@ -1,4 +1,4 @@
-import { _converse, api, converse, u } from '@converse/headless';
+import { _converse, api, converse, log, u } from '@converse/headless';
 import { __ } from 'i18n';
 
 /**
@@ -67,6 +67,7 @@ export function sendReaction(message, emoji) {
     }
 
     if (emoji_unicode.startsWith(':') && emoji_unicode.endsWith(':')) {
+        log.error(`sendReaction: could not convert shortname to emoji: ${emoji}`);
         return;
     }
 
